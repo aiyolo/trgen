@@ -674,8 +674,6 @@ tbody tr:hover td {
   display: grid;
   place-items: center;
   padding: 28px;
-  background: rgba(25, 24, 19, 0.58);
-  backdrop-filter: blur(4px);
 }
 
 .tool-modal {

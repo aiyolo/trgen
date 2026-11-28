@@ -6,5 +6,15 @@
   "devCommand": "bun run --cwd .. dev --host 127.0.0.1",
   "buildCommand": "bun run --cwd .. build",
   "frontendDist": "../dist",
-  "bindings": "../src/lib/mygo/bindings.ts"
+  "bindings": "../src/lib/mygo/bindings.ts",
+  "resourcesExclude": [
+    "icon.png",
+    "icon-16.png",
+    "icon-32.png",
+    "icon-48.png",
+    "icon-64.png",
+    "icon-128.png",
+    "icon-256.png",
+    "icon-512.png"
+  ]
 }
