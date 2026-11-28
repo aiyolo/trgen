@@ -50,7 +50,7 @@ function mockDesktop(): DesktopApi {
     saveFile: vi.fn(async () => "C:/tmp/Packet.xlsx"),
     revealInFolder: vi.fn(async () => {}),
     openPath: vi.fn(async () => {}),
-    appVersion: vi.fn(async () => "0.3.0"),
+    appVersion: vi.fn(async () => "0.3.1"),
   };
 }
 
@@ -81,7 +81,7 @@ describe("App", () => {
     setSheetsForTests(mockSheets());
     render(<App />);
     expect(screen.getByText("StructSheet")).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByText(/v0\.3\.0/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/v0\.3\.1/)).toBeInTheDocument());
   });
 
   it("parses the sample source and shows preview rows", async () => {

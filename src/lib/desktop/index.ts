@@ -62,7 +62,7 @@ function createBrowserDesktop(): DesktopApi {
     async revealInFolder() {},
     async openPath() {},
     async appVersion() {
-      return "0.3.0";
+      return "0.3.1";
     },
   };
 }
