@@ -441,6 +441,51 @@ main {
   font-weight: 700;
 }
 
+/* “展开数组元素”开关：与下拉框同一行，垂直居中 */
+.result-meta .checkbox-wrap {
+  height: 30px;
+  margin-top: 3px;
+  padding: 0 10px;
+  gap: 7px;
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: #4f4c44;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background 130ms ease,
+    border-color 130ms ease;
+}
+
+.result-meta .checkbox-wrap:hover {
+  border-color: #b9b3a4;
+  background: #fdfcf8;
+}
+
+.result-meta .checkbox-wrap:has(input:checked) {
+  border-color: #2d2a21;
+  background: #fffbe6;
+}
+
+.result-meta .checkbox-wrap:has(input:disabled) {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.result-meta .checkbox-wrap input {
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: #2d2a21;
+  cursor: inherit;
+}
+
 .metric {
   min-width: 40px;
   text-align: right;

@@ -14,7 +14,10 @@ Vite 前端位于仓库根目录，Go 桌面壳与业务后端位于 `src-mygo/`
 - 可直接粘贴完整 `.h` 文件，自动忽略 include guard、`#include`、函数声明等非结构体内容
 - 扫描头文件中的所有结构体，并允许从下拉框选择任意一个作为导出目标
 - 解析整数 `#define` 常量、基础类型 `typedef`、多别名/指针别名及常见编译器属性
-- 递归展开按值嵌套的结构体与结构体定长数组
+- 递归展开按值嵌套的结构体
+- 数组默认整体成一行，只写数组名（类型形如 `UINT16[4]`、`Sensor[2]`）；可在预览区
+  勾选“展开数组元素”，让每个元素单独成行（`samples[0]`、`samples[1]`…），结构体数组成员
+  使用 `sensors[0].code` 这样的名称，导出 Excel 同步展开，默认不勾选
 - 识别常用 C 基础类型、定长数组、指针、位字段及字段注释
 - 按常见 64 位 C ABI 计算结构体大小和字段 Offset，支持 `#pragma pack`、`packed`、位字段和命名 union
 - 根结构体可切换；未指定时默认选择代码中的最后一个结构体
@@ -41,11 +44,14 @@ bun run dev:mygo
 ## 构建
 
 ```bash
-# 前端类型检查 + 生产构建
+# 升版本（任何代码修改后、打包前必做；同步 package.json 与 src-mygo/mygo.json）
+bun run version:bump patch
+
+# 前端类型检查 + 生产构建（会先校验两处版本一致）
 bun run build
 
 # 打包桌面应用（前端嵌入 exe，跳过安装包）
-cd src-mygo && go tool mygo build -skip-installer
+cd src-mygo && go tool mygo build -platform windows/amd64 -skip-installer
 ```
 
 构建产物位于 `src-mygo/dist/windows-<arch>/StructSheet.exe`。生成的 TypeScript

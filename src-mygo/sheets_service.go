@@ -26,8 +26,10 @@ func (Sheets) ListStructs(ctx context.Context, source string) (parser.StructCata
 }
 
 // ParseSource 解析源码并把根结构体（空串用默认根）展平成字段表。
-func (Sheets) ParseSource(ctx context.Context, source, rootName string) (parser.ParseResult, error) {
-	result, err := parser.Parse(source, rootName)
+// expandArrayElements 为 true 时，基础类型数组和结构体数组的每个元素单独成行；
+// 为 false 时数组整体成一行，只写数组名。
+func (Sheets) ParseSource(ctx context.Context, source, rootName string, expandArrayElements bool) (parser.ParseResult, error) {
+	result, err := parser.ParseWithOptions(source, rootName, parser.ParseOptions{ExpandArrayElements: expandArrayElements})
 	if err != nil {
 		return parser.ParseResult{}, err
 	}
@@ -47,8 +49,10 @@ func (Sheets) ReadTextFile(ctx context.Context, path string) (string, error) {
 }
 
 // ExportExcel 解析源码并写出 .xlsx，返回写盘路径。扩展名缺失时自动补 .xlsx。
-func (Sheets) ExportExcel(ctx context.Context, source, rootName, path string) (string, error) {
-	result, err := parser.Parse(source, rootName)
+// expandArrayElements 为 true 时，基础类型数组和结构体数组的每个元素在表中单独成行，
+// 与预览保持一致。
+func (Sheets) ExportExcel(ctx context.Context, source, rootName, path string, expandArrayElements bool) (string, error) {
+	result, err := parser.ParseWithOptions(source, rootName, parser.ParseOptions{ExpandArrayElements: expandArrayElements})
 	if err != nil {
 		return "", err
 	}

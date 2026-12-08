@@ -1,6 +1,10 @@
 import { isMyGo } from "./host";
 import { createMyGoDesktop, createMyGoSheets } from "./mygo";
 import type { DesktopApi, SheetsApi } from "./types";
+import pkg from "../../../package.json";
+
+// 版本号只维护在 package.json；浏览器回退与测试都从这里取，避免多处手改遗漏。
+export const APP_VERSION: string = pkg.version;
 
 export type {
   DesktopApi,
@@ -62,7 +66,7 @@ function createBrowserDesktop(): DesktopApi {
     async revealInFolder() {},
     async openPath() {},
     async appVersion() {
-      return "0.3.1";
+      return APP_VERSION;
     },
   };
 }
@@ -82,8 +86,10 @@ function resolveSheets(): SheetsApi {
  */
 export const sheets: SheetsApi = {
   listStructs: (source) => resolveSheets().listStructs(source),
-  parseSource: (source, rootName) => resolveSheets().parseSource(source, rootName),
-  exportExcel: (source, rootName, path) => resolveSheets().exportExcel(source, rootName, path),
+  parseSource: (source, rootName, expandArrayElements) =>
+    resolveSheets().parseSource(source, rootName, expandArrayElements),
+  exportExcel: (source, rootName, path, expandArrayElements) =>
+    resolveSheets().exportExcel(source, rootName, path, expandArrayElements),
   convertTableToXMacro: (path, clipboardText, macroName, structName) =>
     resolveSheets().convertTableToXMacro(path, clipboardText, macroName, structName),
   saveTextFile: (path, content) => resolveSheets().saveTextFile(path, content),

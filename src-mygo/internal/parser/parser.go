@@ -36,6 +36,16 @@ type ParseResult struct {
 	TotalSize        uint64     `json:"totalSize"`
 	Rows             []FieldRow `json:"rows"`
 	Warnings         []string   `json:"warnings"`
+
+	ExpandArrayElements bool `json:"expandArrayElements"`
+}
+
+// ParseOptions 控制解析与展平行为。零值即默认行为。
+type ParseOptions struct {
+	// ExpandArrayElements 为 true 时，基础类型数组和结构体数组的每个元素都
+	// 单独成行（参数名形如 `name[0]`、`name[0].member`），预览与 Excel 导出
+	// 同步展开。为 false 时数组整体成一行，只写数组名。
+	ExpandArrayElements bool
 }
 
 // StructCatalog 是 discover 的输出：可导出的结构体列表与默认根。
@@ -105,6 +115,11 @@ type typeLayout struct {
 	displayName string
 	nestedName  string
 	hasNested   bool
+	// elementSize 是数组元素的大小（非数组时等于 size），供逐元素展开时
+	// 计算每个元素各自的 Data Size 与偏移。
+	elementSize uint64
+	// elementName 是单个元素的类型名（不带 [N] 后缀）。
+	elementName string
 }
 
 type fieldPlacement struct {
@@ -164,8 +179,13 @@ func Discover(source string) (*StructCatalog, error) {
 	return &StructCatalog{AvailableStructs: available, DefaultRoot: available[len(available)-1]}, nil
 }
 
-// Parse 解析源码并把指定根结构体（空串用默认根）展平成字段表。
+// Parse 解析源码并把指定根结构体（空串用默认根）展平成字段表（默认选项）。
 func Parse(source, requestedRoot string) (*ParseResult, error) {
+	return ParseWithOptions(source, requestedRoot, ParseOptions{})
+}
+
+// ParseWithOptions 解析源码并按选项展平字段表。
+func ParseWithOptions(source, requestedRoot string, options ParseOptions) (*ParseResult, error) {
 	if strings.TrimSpace(source) == "" {
 		return nil, fmt.Errorf("请输入 C 结构体定义。")
 	}
@@ -243,7 +263,7 @@ func Parse(source, requestedRoot string) (*ParseResult, error) {
 	}
 
 	var rows []FieldRow
-	if err := flattenStruct(rootName, "", 0, definitions, aliases, layoutCache, &warnings, &rows); err != nil {
+	if err := flattenStruct(rootName, "", 0, definitions, aliases, layoutCache, options, &warnings, &rows); err != nil {
 		return nil, err
 	}
 
@@ -255,11 +275,12 @@ func Parse(source, requestedRoot string) (*ParseResult, error) {
 	warnings = dedupSorted(warnings)
 
 	return &ParseResult{
-		RootName:         rootName,
-		AvailableStructs: available,
-		TotalSize:        rootLayout.size,
-		Rows:             rows,
-		Warnings:         warnings,
+		RootName:            rootName,
+		AvailableStructs:    available,
+		TotalSize:           rootLayout.size,
+		Rows:                rows,
+		Warnings:            warnings,
+		ExpandArrayElements: options.ExpandArrayElements,
 	}, nil
 }
 
@@ -2183,6 +2204,9 @@ func fieldLayout(field fieldDef, definitions map[string]*structDef, aliases map[
 	if arrayLen < 1 {
 		arrayLen = 1
 	}
+	// elementDisplayName 是单个元素的类型名（不带 [N]），逐元素展开时使用。
+	layout.elementSize = layout.size
+	layout.elementName = layout.displayName
 	layout.size = saturatingMul(layout.size, arrayLen)
 	if field.arrayLen > 1 {
 		layout.displayName = fmt.Sprintf("%s[%d]", layout.displayName, field.arrayLen)
@@ -2280,7 +2304,7 @@ func minUint(a, b uint64) uint64 {
 
 // ---- flattening ----
 
-func flattenStruct(structName, prefix string, baseOffset uint64, definitions map[string]*structDef, aliases map[string]string, cache map[string]typeLayout, warnings *[]string, rows *[]FieldRow) error {
+func flattenStruct(structName, prefix string, baseOffset uint64, definitions map[string]*structDef, aliases map[string]string, cache map[string]typeLayout, options ParseOptions, warnings *[]string, rows *[]FieldRow) error {
 	definition, ok := definitions[structName]
 	if !ok {
 		return fmt.Errorf("缺少结构体 `%s` 的定义。", structName)
@@ -2299,8 +2323,15 @@ func flattenStruct(structName, prefix string, baseOffset uint64, definitions map
 		if prefix != "" {
 			path = prefix + "." + field.name
 		}
+		// 展开数组时保留数组名和下标，避免不同元素的同名字段无法区分。
+		rowName := field.name
+		if options.ExpandArrayElements {
+			rowName = path
+		}
 
-		if layout.hasNested {
+		if layout.hasNested && (options.ExpandArrayElements || field.arrayLen <= 1) {
+			// 单个嵌套结构体总是展开；结构体数组仅在勾选“展开数组元素”时展开，
+			// 否则落到下方默认分支，整体成一行（名称只写数组名，类型形如 `Sensor[2]`）。
 			elementLayout, ok := cache[layout.nestedName]
 			if !ok {
 				return fmt.Errorf("无法计算 `%s` 的布局。", layout.nestedName)
@@ -2314,9 +2345,29 @@ func flattenStruct(structName, prefix string, baseOffset uint64, definitions map
 				if field.arrayLen > 1 {
 					nestedPath = fmt.Sprintf("%s[%d]", path, arrayIndex)
 				}
-				if err := flattenStruct(layout.nestedName, nestedPath, fieldOffset+arrayIndex*elementLayout.size, definitions, aliases, cache, warnings, rows); err != nil {
+				if err := flattenStruct(layout.nestedName, nestedPath, fieldOffset+arrayIndex*elementLayout.size, definitions, aliases, cache, options, warnings, rows); err != nil {
 					return err
 				}
+			}
+		} else if options.ExpandArrayElements && field.arrayLen > 1 && !field.hasBitWidth {
+			// 基础类型数组：每个元素单独一行，Data Size 为单个元素大小，
+			// 偏移按元素大小递增；参数名形如 `name[0]`、`name[1]`。
+			for arrayIndex := uint64(0); arrayIndex < field.arrayLen; arrayIndex++ {
+				if len(*rows) >= maxExpandedRows {
+					return fmt.Errorf("展开后的字段超过 %d 行，请缩小数组或结构体规模。", maxExpandedRows)
+				}
+				elementName := fmt.Sprintf("%s[%d]", rowName, arrayIndex)
+				*rows = append(*rows, FieldRow{
+					Status:              "Initial",
+					ParameterName:       elementName,
+					SystemParameterName: elementName,
+					DataType:            layout.elementName,
+					DataSize:            saturatingMul(layout.elementSize, 8),
+					InIOBuffer:          "Yes",
+					IOBufferOffset:      fieldOffset + arrayIndex*layout.elementSize,
+					Comments:            field.comment,
+					GroupKey:            groupKeyFor(prefix, structName),
+				})
 			}
 		} else {
 			if len(*rows) >= maxExpandedRows {
@@ -2326,22 +2377,26 @@ func flattenStruct(structName, prefix string, baseOffset uint64, definitions map
 			if field.hasBitWidth {
 				bitSize = field.bitWidth
 			}
-			groupKey := prefix
-			if prefix == "" {
-				groupKey = "root:" + structName
-			}
 			*rows = append(*rows, FieldRow{
 				Status:              "Initial",
-				ParameterName:       field.name,
-				SystemParameterName: field.name,
+				ParameterName:       rowName,
+				SystemParameterName: rowName,
 				DataType:            layout.displayName,
 				DataSize:            bitSize,
 				InIOBuffer:          "Yes",
 				IOBufferOffset:      fieldOffset,
 				Comments:            field.comment,
-				GroupKey:            groupKey,
+				GroupKey:            groupKeyFor(prefix, structName),
 			})
 		}
 	}
 	return nil
+}
+
+// groupKeyFor 返回字段所属的分组键：同一嵌套层级的字段共享底色。
+func groupKeyFor(prefix, structName string) string {
+	if prefix == "" {
+		return "root:" + structName
+	}
+	return prefix
 }

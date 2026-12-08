@@ -56,6 +56,7 @@ export function App() {
   const [rootName, setRootName] = useState("");
   const [availableStructs, setAvailableStructs] = useState<string[]>([]);
   const [result, setResult] = useState<ParseResult | null>(null);
+  const [expandArrays, setExpandArrays] = useState(false);
   const [busy, setBusy] = useState<"parse" | "export" | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -78,7 +79,11 @@ export function App() {
   }, []);
 
   const parseCode = useCallback(
-    async (code = source, requestedRoot: string | null = rootName || null) => {
+    async (
+      code = source,
+      requestedRoot: string | null = rootName || null,
+      expand = expandArrays,
+    ) => {
       setBusy("parse");
       setError("");
       setNotice(null);
@@ -92,7 +97,7 @@ export function App() {
             ? requestedRoot
             : catalog.defaultRoot;
         setRootName(selectedRoot);
-        const parsed = await sheets.parseSource(code, selectedRoot);
+        const parsed = await sheets.parseSource(code, selectedRoot, expand);
         setResult(parsed);
         setRootName(parsed.rootName);
       } catch (reason) {
@@ -106,7 +111,7 @@ export function App() {
         setBusy(null);
       }
     },
-    [rootName, source],
+    [rootName, source, expandArrays],
   );
 
   useEffect(() => {
@@ -129,7 +134,12 @@ export function App() {
         setBusy(null);
         return;
       }
-      const savedPath = await sheets.exportExcel(source, result.rootName, path);
+      const savedPath = await sheets.exportExcel(
+        source,
+        result.rootName,
+        path,
+        expandArrays,
+      );
       setNotice({ tone: "success", message: `已导出：${savedPath}` });
     } catch (reason) {
       setNotice({ tone: "error", message: errorMessage(reason) });
@@ -167,6 +177,14 @@ export function App() {
     const nextRoot = event.target.value;
     setRootName(nextRoot);
     await parseCode(source, nextRoot);
+  }
+
+  // 切换“展开数组元素”后按新模式重新解析，让预览即时反映。
+  async function handleExpandArraysChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const next = event.target.checked;
+    setExpandArrays(next);
+    if (source.trim().length === 0) return;
+    await parseCode(source, rootName || null, next);
   }
 
   const meta = useMemo(() => {
@@ -306,6 +324,15 @@ export function App() {
                       </select>
                       <ChevronDown size={14} />
                     </span>
+                  </label>
+                  <label className="checkbox-wrap" title="勾选后数组的每个元素都单独成一行，导出 Excel 同步展开；不勾选时数组整体成一行，只写数组名">
+                    <input
+                      type="checkbox"
+                      checked={expandArrays}
+                      disabled={busy !== null}
+                      onChange={(event) => void handleExpandArraysChange(event)}
+                    />
+                    展开数组元素
                   </label>
                   {meta && (
                     <>

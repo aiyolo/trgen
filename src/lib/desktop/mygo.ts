@@ -45,9 +45,14 @@ export function createMyGoDesktop(): DesktopApi {
 export function createMyGoSheets(): SheetsApi {
   return {
     listStructs: (source: string) => Sheets.listStructs(source),
-    parseSource: (source: string, rootName: string) => Sheets.parseSource(source, rootName),
-    exportExcel: (source: string, rootName: string, path: string) =>
-      Sheets.exportExcel(source, rootName, path),
+    parseSource: (source: string, rootName: string, expandArrayElements: boolean) =>
+      Sheets.parseSource(source, rootName, expandArrayElements),
+    exportExcel: (
+      source: string,
+      rootName: string,
+      path: string,
+      expandArrayElements: boolean,
+    ) => Sheets.exportExcel(source, rootName, path, expandArrayElements),
     convertTableToXMacro: (
       path: string,
       clipboardText: string,

@@ -12,3 +12,6 @@ dist/
 src-mygo/build/
 src-mygo/dist/
 src-mygo/tools/
+
+# MyGo 本地开发产物
+src-mygo/.mygo/

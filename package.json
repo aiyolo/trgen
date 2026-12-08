@@ -1,16 +1,18 @@
 {
   "name": "struct-sheet",
   "private": true,
-  "version": "0.3.1",
+  "version": "0.3.2",
   "type": "module",
   "packageManager": "bun@1.4.5",
   "scripts": {
     "dev": "bun run --bun vite",
     "dev:mygo": "go -C src-mygo tool mygo dev",
-    "build": "bun run --bun tsc && bun run --bun vite build",
+    "check:version": "node scripts/check-version.mjs",
+    "version:bump": "node scripts/bump-version.mjs",
+    "build": "bun run check:version && bun run --bun tsc && bun run --bun vite build",
     "preview": "bun run --bun vite preview",
     "test:unit": "bun run --bun vitest run",
-    "check:static": "bun run --bun tsc --noEmit && go -C src-mygo vet",
+    "check:static": "bun run check:version && bun run --bun tsc --noEmit && go -C src-mygo vet",
     "test:regression": "bun run check:static && go -C src-mygo test ./... && bun run test:unit"
   },
   "dependencies": {

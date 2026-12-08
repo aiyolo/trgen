@@ -30,6 +30,7 @@ export interface ParseResult {
   totalSize: number;
   rows: FieldRow[];
   warnings: string[];
+  expandArrayElements: boolean;
 }
 
 export interface ResultData {
@@ -76,12 +77,20 @@ export const Desktop = {
 export const Sheets = {
   /** ConvertTableToXMacro 把字段表文件或粘贴文本转成 X-Macro 代码。 */
   convertTableToXMacro: bind<[string, string, string, string], ResultData>("Sheets.ConvertTableToXMacro", (path: string, clipboardText: string, macroName: string, structName: string) => [path, clipboardText, macroName, structName]),
-  /** ExportExcel 解析源码并写出 .xlsx，返回写盘路径。扩展名缺失时自动补 .xlsx。 */
-  exportExcel: bind<[string, string, string], string>("Sheets.ExportExcel", (source: string, rootName: string, path: string) => [source, rootName, path]),
+  /**
+   * ExportExcel 解析源码并写出 .xlsx，返回写盘路径。扩展名缺失时自动补 .xlsx。
+   * expandArrayElements 为 true 时，基础类型数组和结构体数组的每个元素在表中单独成行，
+   * 与预览保持一致。
+   */
+  exportExcel: bind<[string, string, string, boolean], string>("Sheets.ExportExcel", (source: string, rootName: string, path: string, expandArrayElements: boolean) => [source, rootName, path, expandArrayElements]),
   /** ListStructs 扫描源码中的可导出结构体。 */
   listStructs: bind<[string], StructCatalog>("Sheets.ListStructs", (source: string) => [source]),
-  /** ParseSource 解析源码并把根结构体（空串用默认根）展平成字段表。 */
-  parseSource: bind<[string, string], ParseResult>("Sheets.ParseSource", (source: string, rootName: string) => [source, rootName]),
+  /**
+   * ParseSource 解析源码并把根结构体（空串用默认根）展平成字段表。
+   * expandArrayElements 为 true 时，基础类型数组和结构体数组的每个元素单独成行；
+   * 为 false 时数组整体成一行，只写数组名。
+   */
+  parseSource: bind<[string, string, boolean], ParseResult>("Sheets.ParseSource", (source: string, rootName: string, expandArrayElements: boolean) => [source, rootName, expandArrayElements]),
   /** ReadTextFile 读取本地文本文件（用于导入 .h/.c 头文件）。 */
   readTextFile: bind<[string], string>("Sheets.ReadTextFile", (path: string) => [path]),
   /** SaveTextFile 保存文本文件（.h 扩展名缺失时自动补全）。 */

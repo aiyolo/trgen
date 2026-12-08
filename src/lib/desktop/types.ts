@@ -7,8 +7,17 @@ import { isMyGo } from "./host";
  */
 export interface SheetsApi {
   listStructs(source: string): Promise<StructCatalog>;
-  parseSource(source: string, rootName: string): Promise<ParseResult>;
-  exportExcel(source: string, rootName: string, path: string): Promise<string>;
+  parseSource(
+    source: string,
+    rootName: string,
+    expandArrayElements: boolean,
+  ): Promise<ParseResult>;
+  exportExcel(
+    source: string,
+    rootName: string,
+    path: string,
+    expandArrayElements: boolean,
+  ): Promise<string>;
   convertTableToXMacro(
     path: string,
     clipboardText: string,
